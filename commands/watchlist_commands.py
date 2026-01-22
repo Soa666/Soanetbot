@@ -25,7 +25,8 @@ def setup_watchlist_commands(bot, config_manager, search_xrel_func):
 
         # Optional: wenn schon Treffer existieren, direkt Info anzeigen
         if results:
-            release_url = results[0].get('url') or results[0].get('link_href', 'N/A')
+            # xREL API verwendet "link_href" statt "url"
+            release_url = results[0].get('link_href') or results[0].get('url', 'N/A')
             await ctx.send(f"ℹ️ Hinweis: Es gibt bereits Releases auf xREL:\n{release_url}")
 
     @bot.command(name="unwatch")

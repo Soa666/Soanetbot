@@ -1799,8 +1799,9 @@ async def check_watchlist():
             for release in results:
                 release_id = release.get("id")
                 if release_id and not config_manager_instance.is_release_watched(title, release_id):
-                    release_title = release.get("title", "Unbekannt")
-                    release_url = release.get("url")
+                    # xREL API verwendet "dirname" statt "title" und "link_href" statt "url"
+                    release_title = release.get("dirname", release.get("title", "Unbekannt"))
+                    release_url = release.get("link_href", release.get("url", ""))
                     
                     logger.info(f"Neuer Release für '{title}' gefunden: {release_title}")
                     

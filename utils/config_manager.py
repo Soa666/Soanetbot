@@ -59,10 +59,11 @@ class ConfigManager:
             ''')
             
             # Watched Releases-Tabelle
+            # Hinweis: release_id ist TEXT, da xREL Hex-IDs verwendet (z.B. "6202ca6834a9e5")
             cursor.execute('''
             CREATE TABLE IF NOT EXISTS watched_releases (
                 title TEXT NOT NULL,
-                release_id INTEGER NOT NULL,
+                release_id TEXT NOT NULL,
                 PRIMARY KEY (title, release_id)
             )
             ''')
@@ -350,18 +351,18 @@ class ConfigManager:
             cursor.execute("SELECT title, added_at FROM watchlist WHERE user_id = ? ORDER BY added_at DESC", (user_id,))
             return cursor.fetchall()
 
-    def is_release_watched(self, title: str, release_id: int) -> bool:
+    def is_release_watched(self, title: str, release_id: str) -> bool:
         """Überprüft, ob eine bestimmte Release-ID für einen Titel bereits notiert wurde."""
         with sqlite3.connect(self.db_name) as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT 1 FROM watched_releases WHERE title = ? AND release_id = ?", (title, release_id))
+            cursor.execute("SELECT 1 FROM watched_releases WHERE title = ? AND release_id = ?", (title, str(release_id)))
             return cursor.fetchone() is not None
 
-    def add_watched_release(self, title: str, release_id: int):
+    def add_watched_release(self, title: str, release_id: str):
         """Fügt eine Release-ID zur Liste der notierten Releases hinzu."""
         with sqlite3.connect(self.db_name) as conn:
             cursor = conn.cursor()
-            cursor.execute("INSERT OR IGNORE INTO watched_releases (title, release_id) VALUES (?, ?)", (title, release_id))
+            cursor.execute("INSERT OR IGNORE INTO watched_releases (title, release_id) VALUES (?, ?)", (title, str(release_id)))
             conn.commit()
 
     # --- IRC-NACHRICHTENVERLAUF METHODEN ---
