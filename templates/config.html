@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bot-Konfiguration</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 transition-colors duration-300 flex items-center justify-center min-h-screen">
+    <div class="bg-white dark:bg-gray-800 p-8 rounded-xl shadow-lg w-full max-w-4xl mx-4 my-8 space-y-8">
+        <div class="flex justify-between items-center border-b dark:border-gray-700 pb-4 mb-4">
+            <h1 class="text-3xl font-bold text-gray-800 dark:text-gray-100">Bot-Konfiguration</h1>
+            <div class="flex items-center space-x-4">
+                <button id="theme-toggle" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors duration-200">
+                    <svg id="sun-icon" class="h-6 w-6 text-gray-800" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>
+                    <svg id="moon-icon" class="h-6 w-6 text-gray-100 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                    </svg>
+                </button>
+                <a href="{{ url_for('commands_page') }}" class="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium">Commands</a>
+                <a href="{{ url_for('logout') }}" class="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium">Abmelden</a>
+            </div>
+        </div>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="space-y-2">
+            {% for category, message in messages %}
+                <div class="p-3 rounded-lg text-sm {% if category == 'success' %}bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300{% elif category == 'danger' %}bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300{% else %}bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+            </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- Bot Settings Section -->
+        <div class="bg-gray-50 dark:bg-gray-900 p-6 rounded-lg shadow-inner dark:shadow-none">
+            <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-4 border-b dark:border-gray-700 pb-2">Allgemeine Einstellungen</h2>
+            <form action="{{ url_for('save_config') }}" method="post" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {% if settings %}
+                        {% for key, value in settings.items() %}
+                            {# Überspringe RSS-Feed, IRC-Channels und Keywords - diese haben eigene Sektionen #}
+                            {% if key not in ['XREL_RSS_FEED_URL', 'XREL_RSS_ENABLED', 'XREL_RSS_INTERVAL', 'XREL_RSS_CHANNEL_ID', 'IRC_SEARCH_CHANNELS', 'IGNORED_KEYWORDS'] %}
+                            <div class="flex flex-col">
+                                <label for="{{ key }}" class="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">{{ key | replace('_', ' ') | title }}</label>
+                                <input type="text" id="{{ key }}" name="{{ key }}" value="{{ value }}" class="px-4 py-2 border dark:border-gray-600 rounded-md focus:ring focus:ring-blue-200 dark:focus:ring-blue-800 focus:border-blue-500 dark:focus:border-blue-400 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+                    
+                    <!-- RSS Feed Konfiguration -->
+                    <div class="md:col-span-2 bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+                        <h3 class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4">RSS Feed Einstellungen</h3>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- RSS Feed Aktiviert -->
+                            <div class="flex items-center space-x-3">
+                                <label class="flex items-center cursor-pointer">
+                                    <input type="checkbox" name="XREL_RSS_ENABLED" value="true"
+                                           {% if settings and settings.get('XREL_RSS_ENABLED', 'true').lower() in ['true', '1', 'yes', 'on'] %}checked{% endif %}
+                                           class="sr-only peer">
+                                    <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                                    <span class="ml-3 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        RSS Feed aktiviert
+                                    </span>
+                                </label>
+                            </div>
+                            
+                            <!-- RSS Feed URL -->
+                            <div class="flex flex-col">
+                                <label for="XREL_RSS_FEED_URL" class="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">RSS Feed URL</label>
+                                <input type="url" id="XREL_RSS_FEED_URL" name="XREL_RSS_FEED_URL" 
+                                       value="{% if settings %}{{ settings.get('XREL_RSS_FEED_URL', '') }}{% endif %}" 
+                                       placeholder="https://www.xrel.to/releases-usrss.html?u=22804&s=..."
+                                       class="px-4 py-2 border dark:border-gray-600 rounded-md focus:ring focus:ring-blue-200 dark:focus:ring-blue-800 focus:border-blue-500 dark:focus:border-blue-400 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+                            </div>
+                            
+                            <!-- Intervall -->
+                            <div class="flex flex-col">
+                                <label for="XREL_RSS_INTERVAL" class="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Prüf-Intervall (Minuten)</label>
+                                <input type="number" id="XREL_RSS_INTERVAL" name="XREL_RSS_INTERVAL" 
+                                       value="{% if settings %}{{ settings.get('XREL_RSS_INTERVAL', '5') }}{% else %}5{% endif %}" 
+                                       min="1" max="1440" step="1"
+                                       placeholder="5"
+                                       class="px-4 py-2 border dark:border-gray-600 rounded-md focus:ring focus:ring-blue-200 dark:focus:ring-blue-800 focus:border-blue-500 dark:focus:border-blue-400 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                    Wie oft der Feed geprüft wird (Standard: 5 Minuten)
+                                </p>
+                            </div>
+                            
+                            <!-- Channel ID -->
+                            <div class="flex flex-col">
+                                <label for="XREL_RSS_CHANNEL_ID" class="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Discord Channel ID</label>
+                                <input type="text" id="XREL_RSS_CHANNEL_ID" name="XREL_RSS_CHANNEL_ID" 
+                                       value="{% if settings %}{{ settings.get('XREL_RSS_CHANNEL_ID', '') }}{% endif %}" 
+                                       placeholder="z.B. 1386328194709196872"
+                                       class="px-4 py-2 border dark:border-gray-600 rounded-md focus:ring focus:ring-blue-200 dark:focus:ring-blue-800 focus:border-blue-500 dark:focus:border-blue-400 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                    Channel für RSS-Benachrichtigungen (leer = Standard-Channel)
+                                </p>
+                            </div>
+                            
+                            <!-- RSS Status Anzeige -->
+                            <div class="md:col-span-2 bg-gray-100 dark:bg-gray-800 p-4 rounded-lg border border-gray-300 dark:border-gray-600">
+                                <div class="flex items-center justify-between mb-2">
+                                    <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300">RSS Feed Status</h4>
+                                    <span id="rss-status-indicator" class="px-2 py-1 rounded text-xs font-medium bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400">
+                                        Lade...
+                                    </span>
+                                </div>
+                                <div class="space-y-1 text-sm text-gray-600 dark:text-gray-400">
+                                    <div>
+                                        <span class="font-medium">Nächster Check in:</span> 
+                                        <span id="rss-time-until-next" class="font-mono">--</span>
+                                    </div>
+                                    <div>
+                                        <span class="font-medium">Letzter Check:</span> 
+                                        <span id="rss-last-check" class="font-mono">--</span>
+                                    </div>
+                                    <div>
+                                        <span class="font-medium">Intervall:</span> 
+                                        <span id="rss-interval" class="font-mono">--</span> Minuten
+                                    </div>
+                                </div>
+                            </div>
+                            
+                        </div>
+                    </div>
+                </div>
+                <div class="flex justify-between items-center pt-4 border-t dark:border-gray-700 mt-4">
+                    <div class="flex items-center space-x-4">
+                        <button type="submit" name="save_config" value="1" class="bg-blue-600 dark:bg-blue-500 text-white px-6 py-2 rounded-lg font-semibold hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors duration-200">Konfiguration speichern</button>
+                        <button type="button" id="trigger-rss-btn" 
+                                class="px-6 py-2 bg-green-600 hover:bg-green-700 text-white font-medium rounded-md transition-colors duration-200 flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span id="trigger-rss-text">RSS Feed jetzt prüfen</span>
+                        </button>
+                    </div>
+                    <button type="button" onclick="document.getElementById('restart-form').submit();" class="bg-red-600 dark:bg-red-500 text-white px-6 py-2 rounded-lg font-semibold hover:bg-red-700 dark:hover:bg-red-600 transition-colors duration-200">Bot neu starten</button>
+                </div>
+            </form>
+            <form id="restart-form" action="{{ url_for('restart_bot') }}" method="post" class="hidden"></form>
+            <form id="trigger-rss-form" action="{{ url_for('trigger_rss_check') }}" method="post" class="hidden"></form>
+        </div>
+
+        <!-- IRC Channels Section -->
+        <div class="bg-gray-50 dark:bg-gray-900 p-6 rounded-lg shadow-inner dark:shadow-none">
+            <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-4 border-b dark:border-gray-700 pb-2">IRC-Suchkanäle</h2>
+            <div class="mb-4">
+                <form action="{{ url_for('manage_lists') }}" method="post" class="flex space-x-2">
+                    <input type="hidden" name="list_type" value="channels">
+                    <input type="hidden" name="action" value="add">
+                    <input type="text" name="item" placeholder="z.B. #mg-chat" class="flex-grow px-4 py-2 border dark:border-gray-600 rounded-md focus:ring focus:ring-blue-200 dark:focus:ring-blue-800 focus:border-blue-500 dark:focus:border-blue-400 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100" required>
+                    <button type="submit" class="bg-green-600 dark:bg-green-500 text-white px-4 py-2 rounded-md font-semibold hover:bg-green-700 dark:hover:bg-green-600 transition-colors duration-200">Hinzufügen</button>
+                </form>
+            </div>
+            <ul class="divide-y divide-gray-200 dark:divide-gray-700">
+                {% if irc_channels %}
+                    {% for channel in irc_channels %}
+                    <li class="flex justify-between items-center py-2">
+                        <span class="text-gray-800 dark:text-gray-200">{{ channel }}</span>
+                        <form action="{{ url_for('manage_lists') }}" method="post">
+                            <input type="hidden" name="list_type" value="channels">
+                            <input type="hidden" name="action" value="remove">
+                            <input type="hidden" name="item" value="{{ channel }}">
+                            <button type="submit" class="bg-red-500 dark:bg-red-600 text-white px-3 py-1 rounded-md text-sm hover:bg-red-600 dark:hover:bg-red-700 transition-colors duration-200">Entfernen</button>
+                        </form>
+                    </li>
+                    {% endfor %}
+                {% else %}
+                    <li class="py-2 text-gray-500">Keine Kanäle konfiguriert.</li>
+                {% endif %}
+            </ul>
+        </div>
+        
+        <!-- Ignored Keywords Section -->
+        <div class="bg-gray-50 dark:bg-gray-900 p-6 rounded-lg shadow-inner dark:shadow-none">
+            <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-4 border-b dark:border-gray-700 pb-2">Ignorierte Schlüsselwörter</h2>
+            <div class="mb-4">
+                <form action="{{ url_for('manage_lists') }}" method="post" class="flex space-x-2">
+                    <input type="hidden" name="list_type" value="keywords">
+                    <input type="hidden" name="action" value="add">
+                    <input type="text" name="item" placeholder="z.B. soapbox" class="flex-grow px-4 py-2 border dark:border-gray-600 rounded-md focus:ring focus:ring-blue-200 dark:focus:ring-blue-800 focus:border-blue-500 dark:focus:border-blue-400 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100" required>
+                    <button type="submit" class="bg-green-600 dark:bg-green-500 text-white px-4 py-2 rounded-md font-semibold hover:bg-green-700 dark:hover:bg-green-600 transition-colors duration-200">Hinzufügen</button>
+                </form>
+            </div>
+            <ul class="divide-y divide-gray-200 dark:divide-gray-700">
+                {% if ignored_keywords %}
+                    {% for keyword in ignored_keywords %}
+                    <li class="flex justify-between items-center py-2">
+                        <span class="text-gray-800 dark:text-gray-200">{{ keyword }}</span>
+                        <form action="{{ url_for('manage_lists') }}" method="post">
+                            <input type="hidden" name="list_type" value="keywords">
+                            <input type="hidden" name="action" value="remove">
+                            <input type="hidden" name="item" value="{{ keyword }}">
+                            <button type="submit" class="bg-red-500 dark:bg-red-600 text-white px-3 py-1 rounded-md text-sm hover:bg-red-600 dark:hover:bg-red-700 transition-colors duration-200">Entfernen</button>
+                        </form>
+                    </li>
+                    {% endfor %}
+                {% else %}
+                    <li class="py-2 text-gray-500">Keine Schlüsselwörter konfiguriert.</li>
+                {% endif %}
+            </ul>
+        </div>
+
+        <div class="pt-4 mt-4 flex justify-between items-center">
+            <div class="flex items-center space-x-4">
+                <a href="{{ url_for('irc_log') }}" class="text-sm text-green-500 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300 font-medium">IRC Nachrichtenverlauf anzeigen</a>
+                <a href="{{ url_for('rss_entries_page') }}" class="text-sm text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium">RSS Einträge anzeigen</a>
+            </div>
+            <a href="{{ url_for('change_password') }}" class="text-sm text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">Passwort ändern</a>
+        </div>
+    </div>
+
+    <script>
+        const themeToggle = document.getElementById('theme-toggle');
+        const html = document.documentElement;
+        const sunIcon = document.getElementById('sun-icon');
+        const moonIcon = document.getElementById('moon-icon');
+
+        function updateIcon(theme) {
+            if (theme === 'dark') {
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            } else {
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            }
+        }
+
+        // Check local storage for theme on page load
+        const storedTheme = localStorage.getItem('theme');
+        if (storedTheme === 'dark' || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            html.classList.add('dark');
+            updateIcon('dark');
+        } else {
+            html.classList.remove('dark');
+            updateIcon('light');
+        }
+
+        themeToggle.addEventListener('click', () => {
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+                updateIcon('light');
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+                updateIcon('dark');
+            }
+        });
+
+        // RSS Feed Trigger Button
+        const triggerRssBtn = document.getElementById('trigger-rss-btn');
+        const triggerRssText = document.getElementById('trigger-rss-text');
+        const triggerRssForm = document.getElementById('trigger-rss-form');
+        
+        if (triggerRssBtn && triggerRssForm) {
+            triggerRssBtn.addEventListener('click', async function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                // Deaktiviere Button während Request
+                triggerRssBtn.disabled = true;
+                const originalText = triggerRssText.textContent;
+                triggerRssText.textContent = 'Wird geprüft...';
+                
+                try {
+                    // Sende POST Request
+                    const formData = new FormData(triggerRssForm);
+                    const response = await fetch(triggerRssForm.action, {
+                        method: 'POST',
+                        body: formData,
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
+                    
+                    if (response.ok) {
+                        const data = await response.json().catch(() => ({}));
+                        triggerRssText.textContent = '✅ Gestartet!';
+                        setTimeout(() => {
+                            triggerRssText.textContent = originalText;
+                            triggerRssBtn.disabled = false;
+                        }, 2000);
+                        
+                        // Zeige Flash-Message falls vorhanden
+                        if (data.message) {
+                            // Flash-Message wird vom Server gesetzt, Seite wird neu geladen
+                            window.location.reload();
+                        }
+                    } else {
+                        throw new Error('Request fehlgeschlagen');
+                    }
+                } catch (error) {
+                    console.error('Fehler beim Triggern des RSS-Checks:', error);
+                    triggerRssText.textContent = '❌ Fehler';
+                    setTimeout(() => {
+                        triggerRssText.textContent = originalText;
+                        triggerRssBtn.disabled = false;
+                    }, 2000);
+                }
+            });
+        }
+
+        // RSS Status aktualisieren
+        async function updateRssStatus() {
+            try {
+                // Verwende Proxy über Web UI (umgeht CORS-Probleme)
+                const response = await fetch('/api/rss-status', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const status = await response.json();
+                    
+                    // Status-Indikator
+                    const indicator = document.getElementById('rss-status-indicator');
+                    if (indicator) {
+                        if (status.enabled && status.is_running) {
+                            indicator.textContent = '✅ Aktiv';
+                            indicator.className = 'px-2 py-1 rounded text-xs font-medium bg-green-200 dark:bg-green-800 text-green-800 dark:text-green-300';
+                        } else if (!status.enabled) {
+                            indicator.textContent = '⏸️ Deaktiviert';
+                            indicator.className = 'px-2 py-1 rounded text-xs font-medium bg-yellow-200 dark:bg-yellow-800 text-yellow-800 dark:text-yellow-300';
+                        } else {
+                            indicator.textContent = '❌ Nicht aktiv';
+                            indicator.className = 'px-2 py-1 rounded text-xs font-medium bg-red-200 dark:bg-red-800 text-red-800 dark:text-red-300';
+                        }
+                    }
+                    
+                    // Restzeit bis zum nächsten Check
+                    const timeUntilNext = document.getElementById('rss-time-until-next');
+                    if (timeUntilNext) {
+                        if (status.time_until_next_check) {
+                            timeUntilNext.textContent = status.time_until_next_check.formatted;
+                        } else {
+                            timeUntilNext.textContent = 'Unbekannt';
+                        }
+                    }
+                    
+                    // Letzter Check
+                    const lastCheck = document.getElementById('rss-last-check');
+                    if (lastCheck) {
+                        if (status.last_check) {
+                            const lastCheckDate = new Date(status.last_check);
+                            const now = new Date();
+                            const diffMinutes = Math.floor((now - lastCheckDate) / 60000);
+                            if (diffMinutes < 1) {
+                                lastCheck.textContent = 'Gerade eben';
+                            } else if (diffMinutes < 60) {
+                                lastCheck.textContent = `vor ${diffMinutes} Minuten`;
+                            } else {
+                                const diffHours = Math.floor(diffMinutes / 60);
+                                lastCheck.textContent = `vor ${diffHours} Stunden`;
+                            }
+                        } else {
+                            lastCheck.textContent = 'Noch nie';
+                        }
+                    }
+                    
+                    // Intervall
+                    const interval = document.getElementById('rss-interval');
+                    if (interval) {
+                        interval.textContent = status.interval_minutes || '--';
+                    }
+                }
+            } catch (error) {
+                console.error('Fehler beim Abrufen des RSS-Status:', error);
+                const indicator = document.getElementById('rss-status-indicator');
+                if (indicator) {
+                    indicator.textContent = '❌ Fehler';
+                    indicator.className = 'px-2 py-1 rounded text-xs font-medium bg-red-200 dark:bg-red-800 text-red-800 dark:text-red-300';
+                }
+                // Setze auch die anderen Felder auf Fehler
+                const timeUntilNext = document.getElementById('rss-time-until-next');
+                const lastCheck = document.getElementById('rss-last-check');
+                const interval = document.getElementById('rss-interval');
+                if (timeUntilNext) timeUntilNext.textContent = 'Fehler';
+                if (lastCheck) lastCheck.textContent = 'Fehler';
+                if (interval) interval.textContent = '--';
+            }
+        }
+        
+        // RSS Status beim Laden der Seite und dann alle 10 Sekunden aktualisieren
+        if (document.getElementById('rss-status-indicator')) {
+            updateRssStatus();
+            setInterval(updateRssStatus, 10000);
+        }
+    </script>
+</body>
+</html>

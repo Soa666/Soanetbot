@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IRC Nachrichtenverlauf</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .json-viewer {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.875rem;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .json-key { color: #9cdcfe; }
+        .json-string { color: #ce9178; }
+        .json-number { color: #b5cea8; }
+        .json-boolean { color: #569cd6; }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 transition-colors duration-300 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-xl shadow-lg">
+            <div class="flex justify-between items-center border-b dark:border-gray-700 pb-4 mb-6">
+                <h1 class="text-3xl font-bold text-gray-800 dark:text-gray-100">IRC Nachrichtenverlauf</h1>
+                <div class="flex items-center space-x-4">
+                    <button id="theme-toggle" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors duration-200">
+                        <svg id="sun-icon" class="h-6 w-6 text-gray-800" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                        </svg>
+                        <svg id="moon-icon" class="h-6 w-6 text-gray-100 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                        </svg>
+                    </button>
+                    <a href="{{ url_for('config_page') }}" class="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium">Zurück</a>
+                    <a href="{{ url_for('logout') }}" class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-medium">Abmelden</a>
+                </div>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="space-y-2 mb-6">
+                {% for category, message in messages %}
+                    <div class="p-3 rounded-lg text-sm {% if category == 'success' %}bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300{% elif category == 'danger' %}bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300{% else %}bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+                </div>
+            {% endif %}
+            {% endwith %}
+
+            <!-- Statistiken -->
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
+                <div class="bg-blue-50 dark:bg-blue-900/30 p-4 rounded-lg">
+                    <div class="text-sm text-gray-600 dark:text-gray-400">Gesamt</div>
+                    <div class="text-2xl font-bold text-blue-600 dark:text-blue-400">{{ stats.total or 0 }}</div>
+                </div>
+                <div class="bg-green-50 dark:bg-green-900/30 p-4 rounded-lg">
+                    <div class="text-sm text-gray-600 dark:text-gray-400">Geparst</div>
+                    <div class="text-2xl font-bold text-green-600 dark:text-green-400">{{ stats.parsed or 0 }}</div>
+                </div>
+                <div class="bg-purple-50 dark:bg-purple-900/30 p-4 rounded-lg">
+                    <div class="text-sm text-gray-600 dark:text-gray-400">Gesendet</div>
+                    <div class="text-2xl font-bold text-purple-600 dark:text-purple-400">{{ stats.sent or 0 }}</div>
+                </div>
+                <div class="bg-red-50 dark:bg-red-900/30 p-4 rounded-lg">
+                    <div class="text-sm text-gray-600 dark:text-gray-400">Fehler</div>
+                    <div class="text-2xl font-bold text-red-600 dark:text-red-400">{{ stats.errors or 0 }}</div>
+                </div>
+                <div class="bg-yellow-50 dark:bg-yellow-900/30 p-4 rounded-lg">
+                    <div class="text-sm text-gray-600 dark:text-gray-400">Letzte 24h</div>
+                    <div class="text-2xl font-bold text-yellow-600 dark:text-yellow-400">{{ stats.last_24h or 0 }}</div>
+                </div>
+            </div>
+
+            <!-- Filter -->
+            <div class="bg-gray-50 dark:bg-gray-900 p-4 rounded-lg mb-6">
+                <form method="GET" action="{{ url_for('irc_log') }}" class="flex flex-wrap gap-4 items-end">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Limit</label>
+                        <input type="number" name="limit" value="{{ limit }}" min="10" max="500" class="px-3 py-2 border dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nur geparst</label>
+                        <select name="parsed_only" class="px-3 py-2 border dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+                            <option value="">Alle</option>
+                            <option value="true" {% if parsed_only %}selected{% endif %}>Ja</option>
+                            <option value="false" {% if parsed_only == False %}selected{% endif %}>Nein</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nur gesendet</label>
+                        <select name="sent_only" class="px-3 py-2 border dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+                            <option value="">Alle</option>
+                            <option value="true" {% if sent_only %}selected{% endif %}>Ja</option>
+                            <option value="false" {% if sent_only == False %}selected{% endif %}>Nein</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="bg-blue-600 dark:bg-blue-500 text-white px-6 py-2 rounded-lg font-semibold hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors duration-200">Filtern</button>
+                    <a href="{{ url_for('irc_log') }}" class="bg-gray-600 dark:bg-gray-500 text-white px-6 py-2 rounded-lg font-semibold hover:bg-gray-700 dark:hover:bg-gray-600 transition-colors duration-200">Zurücksetzen</a>
+                </form>
+            </div>
+
+            <!-- Nachrichtenliste -->
+            <div class="space-y-4">
+                {% if messages %}
+                    {% for msg in messages %}
+                    <div class="border dark:border-gray-700 rounded-lg p-4 {% if msg.error_message %}bg-red-50 dark:bg-red-900/20{% elif msg.parsed_successfully %}bg-green-50 dark:bg-green-900/20{% else %}bg-gray-50 dark:bg-gray-900{% endif %}">
+                        <div class="flex justify-between items-start mb-2">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <span class="text-sm font-mono text-gray-500 dark:text-gray-400">{{ msg.received_at }}</span>
+                                    {% if msg.parsed_successfully %}
+                                        <span class="px-2 py-1 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-300 text-xs rounded">Geparst</span>
+                                    {% else %}
+                                        <span class="px-2 py-1 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-300 text-xs rounded">Nicht geparst</span>
+                                    {% endif %}
+                                    {% if msg.sent_to_discord %}
+                                        <span class="px-2 py-1 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-300 text-xs rounded">Gesendet</span>
+                                    {% endif %}
+                                    {% if msg.error_message %}
+                                        <span class="px-2 py-1 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-300 text-xs rounded">Fehler</span>
+                                    {% endif %}
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
+                                    <div><span class="font-semibold">Nick:</span> <span class="font-mono">{{ msg.nick or 'N/A' }}</span></div>
+                                    <div><span class="font-semibold">Channel:</span> <span class="font-mono">{{ msg.channel or 'N/A' }}</span></div>
+                                    <div><span class="font-semibold">ID:</span> <span class="font-mono">{{ msg.id }}</span></div>
+                                </div>
+                                {% if msg.message_text %}
+                                <div class="mt-2 p-2 bg-white dark:bg-gray-800 rounded border dark:border-gray-700">
+                                    <span class="font-semibold text-sm">Nachricht:</span>
+                                    <div class="font-mono text-sm mt-1 break-words">{{ msg.message_text[:500] }}{% if msg.message_text|length > 500 %}...{% endif %}</div>
+                                </div>
+                                {% endif %}
+                                {% if msg.error_message %}
+                                <div class="mt-2 p-2 bg-red-100 dark:bg-red-900/50 rounded border border-red-300 dark:border-red-700">
+                                    <span class="font-semibold text-sm text-red-800 dark:text-red-300">Fehler:</span>
+                                    <div class="text-sm text-red-700 dark:text-red-400 mt-1">{{ msg.error_message }}</div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <details class="mt-2">
+                            <summary class="cursor-pointer text-sm text-blue-600 dark:text-blue-400 hover:underline">Rohdaten anzeigen</summary>
+                            <div class="mt-2 json-viewer">
+                                <pre id="json-{{ msg.id }}">{{ msg.raw_data | tojson(indent=2) }}</pre>
+                            </div>
+                        </details>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-8 text-gray-500 dark:text-gray-400">
+                        Keine Nachrichten gefunden.
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Pagination -->
+            {% if messages|length == limit %}
+            <div class="mt-6 flex justify-center gap-4">
+                {% if offset > 0 %}
+                <a href="{{ url_for('irc_log', limit=limit, offset=offset-limit, parsed_only=parsed_only, sent_only=sent_only) }}" 
+                   class="bg-gray-600 dark:bg-gray-500 text-white px-6 py-2 rounded-lg font-semibold hover:bg-gray-700 dark:hover:bg-gray-600 transition-colors duration-200">
+                    Zurück
+                </a>
+                {% endif %}
+                <a href="{{ url_for('irc_log', limit=limit, offset=offset+limit, parsed_only=parsed_only, sent_only=sent_only) }}" 
+                   class="bg-blue-600 dark:bg-blue-500 text-white px-6 py-2 rounded-lg font-semibold hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors duration-200">
+                    Weiter
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        const themeToggle = document.getElementById('theme-toggle');
+        const html = document.documentElement;
+        const sunIcon = document.getElementById('sun-icon');
+        const moonIcon = document.getElementById('moon-icon');
+
+        function updateIcon(theme) {
+            if (theme === 'dark') {
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            } else {
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            }
+        }
+
+        const storedTheme = localStorage.getItem('theme');
+        if (storedTheme === 'dark' || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            html.classList.add('dark');
+            updateIcon('dark');
+        } else {
+            html.classList.remove('dark');
+            updateIcon('light');
+        }
+
+        themeToggle.addEventListener('click', () => {
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+                updateIcon('light');
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+                updateIcon('dark');
+            }
+        });
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

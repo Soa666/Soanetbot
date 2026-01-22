@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RSS Einträge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 transition-colors duration-300 flex items-center justify-center min-h-screen">
+    <div class="bg-white dark:bg-gray-800 p-8 rounded-xl shadow-lg w-full max-w-6xl mx-4 my-8 space-y-8">
+        <div class="flex justify-between items-center border-b dark:border-gray-700 pb-4 mb-4">
+            <h1 class="text-3xl font-bold text-gray-800 dark:text-gray-100">RSS Einträge</h1>
+            <div class="flex items-center space-x-4">
+                <button id="theme-toggle" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors duration-200">
+                    <svg id="sun-icon" class="h-6 w-6 text-gray-800" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>
+                    <svg id="moon-icon" class="h-6 w-6 text-gray-100 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                    </svg>
+                </button>
+                <a href="{{ url_for('config_page') }}" class="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium">Zurück zur Konfiguration</a>
+                <a href="{{ url_for('logout') }}" class="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium">Abmelden</a>
+            </div>
+        </div>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="space-y-2">
+            {% for category, message in messages %}
+                <div class="p-3 rounded-lg text-sm {% if category == 'success' %}bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300{% elif category == 'danger' %}bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300{% else %}bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+            </div>
+        {% endif %}
+        {% endwith %}
+
+        <div class="bg-gray-50 dark:bg-gray-900 p-6 rounded-lg shadow-inner dark:shadow-none">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-200">Gesendete RSS Einträge</h2>
+                <span class="text-sm text-gray-600 dark:text-gray-400">Gesamt: {{ total }}</span>
+            </div>
+            
+            {% if entries %}
+            <div class="space-y-2">
+                {% for entry in entries %}
+                <div class="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700 shadow-sm">
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <h3 class="font-semibold text-gray-800 dark:text-gray-200 mb-1">
+                                {% if entry.link %}
+                                <a href="{{ entry.link }}" target="_blank" class="hover:underline">
+                                    {{ entry.title }}
+                                </a>
+                                {% else %}
+                                {{ entry.title }}
+                                {% endif %}
+                            </h3>
+                            <div class="text-sm text-gray-600 dark:text-gray-400 space-y-1">
+                                {% if entry.published_at %}
+                                <div>
+                                    <span class="font-medium">Veröffentlicht:</span> 
+                                    <span class="font-mono">{{ entry.published_at }}</span>
+                                </div>
+                                {% endif %}
+                                <div>
+                                    <span class="font-medium">Gesendet:</span> 
+                                    <span class="font-mono">{{ entry.sent_at }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        {% if entry.link %}
+                        <a href="{{ entry.link }}" target="_blank" 
+                           class="ml-4 px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-md transition-colors duration-200">
+                            Öffnen
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            
+            {% if total > limit %}
+            <div class="mt-4 flex justify-center space-x-2">
+                {% if offset > 0 %}
+                <a href="?limit={{ limit }}&offset={{ offset - limit }}" 
+                   class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-md transition-colors duration-200">
+                    ← Zurück
+                </a>
+                {% endif %}
+                {% if offset + limit < total %}
+                <a href="?limit={{ limit }}&offset={{ offset + limit }}" 
+                   class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-md transition-colors duration-200">
+                    Weiter →
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="text-center py-8 text-gray-500 dark:text-gray-400">
+                <p>Noch keine RSS-Einträge gesendet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        // Theme Toggle
+        const themeToggle = document.getElementById('theme-toggle');
+        const sunIcon = document.getElementById('sun-icon');
+        const moonIcon = document.getElementById('moon-icon');
+        
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        if (savedTheme === 'dark') {
+            document.documentElement.classList.add('dark');
+            sunIcon.classList.add('hidden');
+            moonIcon.classList.remove('hidden');
+        }
+        
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            sunIcon.classList.toggle('hidden');
+            moonIcon.classList.toggle('hidden');
+        });
+    </script>
+</body>
+</html>
+
+
+
+
